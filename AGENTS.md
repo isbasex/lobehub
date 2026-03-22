@@ -96,3 +96,36 @@ cd packages/[package-name] && bunx vitest run --silent='passed-only' '[file-path
 All AI development skills are available in `.agents/skills/` directory and auto-loaded by Claude Code when relevant.
 
 **IMPORTANT**: When reviewing PRs or code diffs, ALWAYS read `.agents/skills/code-review/SKILL.md` first.
+
+## Cursor Cloud specific instructions
+
+### Backing Services (Docker)
+
+The dev environment requires Docker containers for PostgreSQL, Redis, and RustFS (S3-compatible storage). SearXNG is optional (web search feature only).
+
+- **PostgreSQL**: The migration `0090_enable_pg_search.sql` requires the `pg_search` extension. The dev `docker-compose.yml` uses `pgvector/pgvector:pg17` which does **not** include this extension. Use `paradedb/paradedb:latest-pg17` instead (same image used by `docker-compose/deploy/`). To fix: stop the default postgres container and run a replacement with `paradedb/paradedb:latest-pg17` on port 5432, or update the dev docker-compose image.
+- Start services: `bun run dev:docker` (uses `docker-compose/dev/docker-compose.yml`)
+- Run migrations after services are up: `bun run db:migrate`
+
+### Environment Files
+
+- Copy `.env.example.development` → `.env` (root)
+- Copy `docker-compose/dev/.env.example` → `docker-compose/dev/.env`
+- No secrets needed for local dev; the example files include pre-generated dev-only keys.
+
+### Running the Dev Server
+
+- `bun run dev` starts both Next.js (port 3010) and Vite SPA (port 9876) concurrently.
+- `bun run dev:spa` starts only the Vite SPA dev server (port 9876).
+- `bun run dev:next` starts only the Next.js backend (port 3010).
+
+### Lint / Type-check / Test
+
+- Lint: `bun run lint:ts` (ESLint on `src/` and `tests/`)
+- Type check: `bun run type-check` (uses `tsgo --noEmit`)
+- Test a single file: `bunx vitest run --silent='passed-only' '<file-path>'`
+- Never run `bun run test` — it runs all tests and takes \~10 minutes.
+
+### Build Script Approvals
+
+After `pnpm install`, pnpm may warn about ignored build scripts (sharp, esbuild, @swc/core, etc.). These are managed via `pnpm.onlyBuiltDependencies` in `pnpm-workspace.yaml`. The dev server (Vite + Next.js Turbopack) works without these native builds in most cases. If you encounter runtime errors related to missing native modules, add the package to `onlyBuiltDependencies` in `pnpm-workspace.yaml` and rerun `pnpm install`.
